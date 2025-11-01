@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.tapp.hw4workmanager"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.tapp.hw4workmanager"
@@ -45,4 +45,5 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
+    implementation ("androidx.work:work-runtime:2.9.0")
 }
