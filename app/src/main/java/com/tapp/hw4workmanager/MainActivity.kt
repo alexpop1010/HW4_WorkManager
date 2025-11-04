@@ -1,21 +1,24 @@
 package com.tapp.hw4workmanager
 
+import android.Manifest.permission.POST_NOTIFICATIONS
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.widget.Button
 import android.widget.EditText
-import android.widget.Toast
-import androidx.activity.enableEdgeToEdge
+import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.work.Data
-import androidx.work.OneTimeWorkRequest
-import androidx.work.OneTimeWorkRequestBuilder
+import androidx.core.content.ContextCompat
+import androidx.work.Constraints
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.workDataOf
 import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
-    private lateinit var workRequest: OneTimeWorkRequest
+
 
 
 
@@ -23,36 +26,93 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        val plan = findViewById<Button>(R.id.plan)
-        val cancel = findViewById<Button>(R.id.cancel)
 
-        plan.setOnClickListener {
-            val InputData = findViewById<EditText>(R.id.nap)
-            val time = findViewById<EditText>(R.id.time)
+        val start = findViewById<Button>(R.id.start)
+        val stop = findViewById<Button>(R.id.stop)
+        val time = findViewById<EditText>(R.id.time)
+        val status = findViewById<TextView>(R.id.state)
+
+        askNotificationPermission()
+        loadState(status)
+
+        start.setOnClickListener {
             val minutes = time.text.toString().toLong()
+            val min = workDataOf("minutes" to minutes)
+            if (minutes.toString().isNotEmpty()){
 
-            val inputData = Data.Builder()
-                .putString("TEXT", InputData.text?.toString())
-                .build()
+                val constraints = Constraints.Builder()
+                   .setRequiresCharging(true)
+                    .setRequiresBatteryNotLow(true)
+                    .build()
 
-            workRequest = OneTimeWorkRequestBuilder<SimpleWorker>()
-                .setInputData(inputData)
-                .setInitialDelay(minutes, TimeUnit.SECONDS)
-                .build()
-            WorkManager.getInstance(this).enqueue(workRequest)
-            Toast.makeText(this, "Напоминание активировано",Toast.LENGTH_LONG).show()
+                val periodicWorkRequest = PeriodicWorkRequestBuilder<SimpleWorker>(
+                    minutes, TimeUnit.MINUTES
+                ).setConstraints(constraints).setInputData(min).addTag("tag").build()
+                WorkManager.getInstance(this).enqueue(periodicWorkRequest)
+
+
+            }
+
         }
-        cancel.setOnClickListener {
+        stop.setOnClickListener {
             val workManager = WorkManager.getInstance(this)
-            workManager.cancelWorkById(workRequest.id)
-            Toast.makeText(this, "Напоминание отменено",Toast.LENGTH_LONG).show()
+            workManager.cancelAllWorkByTag("tag")
         }
-
-
-
-
 
     }
+    fun loadState(status: TextView){
+        WorkManager.getInstance(this).getWorkInfosByTagLiveData("tag").observe(this) { workInfos ->
+            val latestWork = workInfos.lastOrNull()
+
+            if (latestWork !=null) {
+
+                when(latestWork.state) {
+                    WorkInfo.State.RUNNING -> status.text = "RUNNING"
+                    WorkInfo.State.ENQUEUED -> status.text = "ENQUEUED"
+                    WorkInfo.State.SUCCEEDED -> status.text = "SUCCEEDED"
+                    WorkInfo.State.CANCELLED -> status.text = "CANCELED "
+                    WorkInfo.State.FAILED -> status.text = "FAILED "
+                    WorkInfo.State.BLOCKED -> status.text = "BLOCKED "
+                }
+            } else {
+                status.text = "Нет активных работ"
+            }
+        }
+    }
+    private val requestPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted: Boolean ->
+        if (isGranted) {
+            // Permission granted, you can now post notifications
+            // (e.g., show a notification, enable features that rely on notifications)
+        } else {
+            // Permission denied. You might want to inform the user why notifications are needed
+            // or disable features that require notifications.
+        }
+    }
+    private fun askNotificationPermission() {
+        // Check if the permission is already granted
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) { // Android 13 and higher
+            if (ContextCompat.checkSelfPermission(
+                    this,
+                    POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+            ) {
+                // Permission already granted
+            } else if (shouldShowRequestPermissionRationale(POST_NOTIFICATIONS)) {
+                // Explain to the user why the permission is needed (optional)
+                // Then launch the permission request
+                requestPermissionLauncher.launch(POST_NOTIFICATIONS)
+            } else {
+                // Request the permission directly
+                requestPermissionLauncher.launch(POST_NOTIFICATIONS)
+            }
+        } else {
+            // For devices below Android 13, notification permission is not a runtime permission
+            // You can proceed with showing notifications directly.
+        }
+    }
+
 
 
 }

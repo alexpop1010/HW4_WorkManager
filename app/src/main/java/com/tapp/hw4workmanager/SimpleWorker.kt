@@ -13,13 +13,13 @@ class SimpleWorker(
     params: WorkerParameters
 ) : Worker(context, params) {
     override fun doWork(): Result {
-        val SendedText = inputData.getString("TEXT")
-        showNotice(SendedText.toString())
+        val sendedText = inputData.getLong("minutes", 15L)
+        showNotice(sendedText)
 
 
         return Result.success()
     }
-    private fun showNotice(text: String) {
+    private fun showNotice(text: Long) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 "channel",
@@ -29,12 +29,20 @@ class SimpleWorker(
             val manager = applicationContext.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(channel)
         }
+        val minutesText = applicationContext.resources.getQuantityString(
+            R.plurals.text,
+            text.toInt(),
+            text
+        )
+        val noticeText = "Следующий запуск через "+ minutesText
 
 
         val notification = NotificationCompat.Builder(applicationContext, "channel")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
+
+
             .setContentTitle("Напоминание")
-            .setContentText(text)
+            .setContentText(noticeText)
             .build()
 
 
